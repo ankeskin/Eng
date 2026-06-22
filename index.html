@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VocabQuest — Kelime Öğrenme Oyunu</title>
+<style>
+  :root{
+    --bg:#0f1226; --card:#171a36; --accent:#7c5cff; --accent2:#22d3ee;
+    --good:#22c55e; --bad:#ef4444; --text:#e6e9ff; --muted:#9aa0c7;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 10% -10%,#2a1a6b 0%,transparent 60%),
+               radial-gradient(900px 500px at 110% 10%,#0e4b6b 0%,transparent 60%),
+               var(--bg);
+    color:var(--text);min-height:100vh;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:20px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  h1{font-size:22px;margin:0;background:linear-gradient(90deg,var(--accent),var(--accent2));
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .pill{background:#23264d;border:1px solid #2c2f5c;border-radius:999px;
+        padding:6px 12px;font-size:13px;color:var(--muted)}
+  .card{background:linear-gradient(180deg,#1a1d3d,#141632);
+        border:1px solid #2a2d55;border-radius:16px;padding:18px;margin-bottom:14px;
+        box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > *{flex:1 1 140px}
+  button,select{
+    background:#23264d;color:var(--text);border:1px solid #2f3366;
+    padding:12px 14px;border-radius:12px;font-size:14px;cursor:pointer;
+    transition:transform .06s ease, background .2s;
+  }
+  button:hover{background:#2b2f63}
+  button:active{transform:scale(.98)}
+  .primary{background:linear-gradient(90deg,var(--accent),#5b8cff);border:none;font-weight:600}
+  .opt{display:block;width:100%;text-align:left;margin:8px 0}
+  .opt.correct{background:rgba(34,197,94,.18);border-color:var(--good)}
+  .opt.wrong{background:rgba(239,68,68,.18);border-color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .stat{background:#181b3a;border:1px solid #2a2d55;border-radius:12px;padding:10px;text-align:center}
+  .stat b{font-size:18px;display:block}
+  .stat span{color:var(--muted);font-size:12px}
+  .feedback{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:14px}
+  .feedback.ok{background:rgba(34,197,94,.12);border:1px solid var(--good)}
+  .feedback.no{background:rgba(239,68,68,.12);border:1px solid var(--bad)}
+  .small{font-size:12px;color:var(--muted)}
+  .progress{height:8px;background:#23264d;border-radius:999px;overflow:hidden}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%}
+  .badge{display:inline-block;background:#23264d;border:1px solid #2f3366;
+         border-radius:8px;padding:2px 8px;font-size:11px;color:var(--muted);margin-left:6px}
+  input[type=text]{
+    width:100%;padding:12px;border-radius:12px;border:1px solid #2f3366;
+    background:#11132c;color:var(--text);font-size:15px
+  }
+  @media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎯 VocabQuest</h1>
+    <span class="pill" id="levelPill">Seviye 1 · 0 XP</span>
+  </header>
+
+  <!-- Ayarlar -->
+  <section class="card" id="settings">
+    <h3 style="margin:0 0 10px">Oyun Ayarları</h3>
+    <div class="row">
+      <select id="direction">
+        <option value="en-tr">EN → TR (İngilizce'den Türkçe'ye)</option>
+        <option value="tr-en">TR → EN (Türkçe'den İngilizce'ye)</option>
+      </select>
+      <select id="difficulty">
+        <option value="beginner">Başlangıç</option>
+        <option value="intermediate" selected>Orta</option>
+        <option value="advanced">İleri</option>
+      </select>
+      <select id="contentType">
+        <option value="word">Tek Kelime</option>
+        <option value="sentence">Cümle</option>
+        <option value="movie">Film Repliği</option>
+        <option value="lyric">Şarkı Sözü Alıntısı</option>
+      </select>
+      <select id="mode">
+        <option value="mc">Çoktan Seçmeli</option>
+        <option value="fill">Boşluk Doldurma</option>
+        <option value="context">Bağlamdan Anlam Tahmini</option>
+      </select>
+    </div>
+    <div style="margin-top:12px" class="row">
+      <button class="primary" id="startBtn">Başla 🚀</button>
+      <button id="resetBtn">İlerlemeyi Sıfırla</button>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <section class="card">
+    <div class="stats">
+      <div class="stat"><b id="sScore">0</b><span>Puan</span></div>
+      <div class="stat"><b id="sStreak">0</b><span>Seri 🔥</span></div>
+      <div class="stat"><b id="sAcc">—</b><span>Doğruluk</span></div>
+      <div class="stat"><b id="sAnswered">0</b><span>Cevaplanan</span></div>
+    </div>
+    <div style="margin-top:12px">
+      <div class="small">Seviye İlerlemesi</div>
+      <div class="progress"><div id="xpBar"></div></div>
+    </div>
+  </section>
+
+  <!-- Soru -->
+  <section class="card" id="quizCard" style="display:none">
+    <div class="small" id="qMeta">Hazırlanıyor…</div>
+    <h3 id="qPrompt" style="margin:10px 0 6px;font-size:18px;line-height:1.4">—</h3>
+    <div class="small" id="qContext"></div>
+    <div id="qOptions" style="margin-top:14px"></div>
+    <input type="text" id="qInput" placeholder="Cevabını yaz…" style="display:none" />
+    <div id="feedback"></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="submitBtn" style="display:none">Cevapla</button>
+      <button id="nextBtn" style="display:none">Sonraki Soru →</button>
+      <button id="skipBtn">Atla</button>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+/* =========================================================
+   VocabQuest — tek dosyalık MVP
+   - API katmanı: MyMemory (çeviri), dictionaryapi.dev (anlam),
+     random-word-api (rastgele kelime), quotable.io (alıntı/cümle)
+   - Adaptif zorluk: doğruluk oranına göre seviye seçer
+   ========================================================= */
+
+// ---- Tohum içerik (offline fallback + ilk soru hızlı açılsın) -----
+const SEED = {
+  beginner: ["apple","house","run","happy","blue","book","water","friend","city","sleep"],
+  intermediate: ["consider","reluctant","emerge","blend","threshold","forge","glimpse","mundane","steady","resolve"],
+  advanced: ["ubiquitous","ephemeral","perfunctory,","obfuscate","sanguine","quixotic","intransigent","pernicious","laconic","sycophant"]
+};
+
+const MOVIE_LINES = [
+  {en:"I'll be back.", tr:"Geri döneceğim.", src:"Terminator"},
+  {en:"May the Force be with you.", tr:"Güç seninle olsun.", src:"Star Wars"},
+  {en:"Why so serious?", tr:"Neden bu kadar ciddisin?", src:"The Dark Knight"},
+  {en:"Life is like a box of chocolates.", tr:"Hayat bir kutu çikolata gibidir.", src:"Forrest Gump"},
+  {en:"I see dead people.", tr:"Ölü insanlar görüyorum.", src:"The Sixth Sense"},
+  {en:"Houston, we have a problem.", tr:"Houston, bir sorunumuz var.", src:"Apollo 13"},
+];
+
+const LYRICS = [
+  {en:"We are the champions, my friends.", tr:"Biz şampiyonlarız dostlarım.", src:"Queen"},
+  {en:"Hello from the other side.", tr:"Öbür taraftan merhaba.", src:"Adele"},
+  {en:"Imagine all the people living life in peace.", tr:"Tüm insanların barış içinde yaşadığını hayal et.", src:"John Lennon"},
+  {en:"Don't stop believing.", tr:"İnanmayı bırakma.", src:"Journey"},
+];
+
+// ---------- State ----------
+const store = {
+  score:0, streak:0, correct:0, answered:0, xp:0, level:1,
+  history:[], // {word, correct, difficulty}
+  load(){ Object.assign(this, JSON.parse(localStorage.getItem("vq")||"{}")); },
+  save(){ localStorage.setItem("vq", JSON.stringify({
+    score:this.score, streak:this.streak, correct:this.correct,
+    answered:this.answered, xp:this.xp, level:this.level, history:this.history.slice(-50)
+  })); },
+  reset(){ Object.assign(this,{score:0,streak:0,correct:0,answered:0,xp:0,level:1,history:[]}); this.save(); }
+};
+store.load();
+
+// ---------- API katmanı ----------
+const api = {
+  // EN -> TR ya da TR -> EN çeviri (anahtar gerekmiyor)
+  async translate(text, pair="en|tr"){
+    try{
+      const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${pair}`);
+      const j = await r.json();
+      return j?.responseData?.translatedText?.toLowerCase() || null;
+    }catch(e){ return null; }
+  },
+  // Tanım + örnek cümle
+  async define(word){
+    try{
+      const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+      if(!r.ok) return null;
+      const j = await r.json();
+      const m = j[0]?.meanings?.[0];
+      return {
+        definition: m?.definitions?.[0]?.definition || "",
+        example:    m?.definitions?.[0]?.example || "",
+        partOfSpeech: m?.partOfSpeech || ""
+      };
+    }catch(e){ return null; }
+  },
+  // Rastgele İngilizce kelime
+  async randomWord(){
+    try{
+      const r = await fetch("https://random-word-api.herokuapp.com/word?number=1");
+      const j = await r.json();
+      return j?.[0] || null;
+    }catch(e){ return null; }
+  },
+  // Kısa İngilizce alıntı (cümle/film replikleri için fallback)
+  async quote(){
+    try{
+      const r = await fetch("https://api.quotable.io/random?maxLength=80");
+      const j = await r.json();
+      return j?.content || null;
+    }catch(e){ return null; }
+  }
+};
+
+// ---------- Adaptif AI katmanı (simüle) ----------
+const adaptive = {
+  // Son 10 cevabın doğruluk oranına göre zorluk önerir
+  suggestDifficulty(userPick){
+    const last = store.history.slice(-10);
+    if(last.length < 5) return userPick;
+    const acc = last.filter(x=>x.correct).length / last.length;
+    if(acc > 0.85 && userPick==="beginner") return "intermediate";
+    if(acc > 0.85 && userPick==="intermediate") return "advanced";
+    if(acc < 0.4 && userPick==="advanced") return "intermediate";
+    if(acc < 0.4 && userPick==="intermediate") return "beginner";
+    return userPick;
+  },
+  // Yanlış bilinen kelimeleri tekrar gösterme şansı
+  pickReviewWord(){
+    const wrongs = store.history.filter(x=>!x.correct).map(x=>x.word);
+    if(wrongs.length && Math.random()<0.35) return wrongs[Math.floor(Math.random()*wrongs.length)];
+    return null;
+  }
+};
+
+// ---------- Soru üreticisi ----------
+const gen = {
+  shuffle(a){ return a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]); },
+
+  async newWordItem(difficulty){
+    const review = adaptive.pickReviewWord();
+    let word = review;
+    if(!word){
+      if(difficulty==="advanced"){
+        word = await api.randomWord() || SEED.advanced[Math.floor(Math.random()*SEED.advanced.length)];
+      } else {
+        const pool = SEED[difficulty];
+        word = pool[Math.floor(Math.random()*pool.length)];
+      }
+    }
+    const [tr, info] = await Promise.all([api.translate(word,"en|tr"), api.define(word)]);
+    return { en: word, tr: tr || "(çeviri yok)", info: info || {} };
+  },
+
+  async newSentence(){
+    const q = await api.quote() || "Practice makes perfect.";
+    const tr = await api.translate(q, "en|tr");
+    return { en:q, tr: tr || "(çeviri yok)" };
+  },
+
+  pickMovie(){ return MOVIE_LINES[Math.floor(Math.random()*MOVIE_LINES.length)]; },
+  pickLyric(){ return LYRICS[Math.floor(Math.random()*LYRICS.length)]; },
+
+  // Çoktan seçmeli distractor (yanıltıcı) üret
+  async distractors(correctTR, n=3){
+    const pool = ["bilgi","özgürlük","gölge","cesaret","keşfetmek","yorgun","açıklamak",
+                  "rastlantı","uyum","derin","sessiz","akıllıca","umut","kaygı"];
+    return this.shuffle(pool.filter(x=>x!==correctTR)).slice(0,n);
+  }
+};
+
+// ---------- UI ----------
+const el = (id)=>document.getElementById(id);
+const ui = {
+  refreshStats(){
+    el("sScore").textContent = store.score;
+    el("sStreak").textContent = store.streak;
+    el("sAnswered").textContent = store.answered;
+    el("sAcc").textContent = store.answered ? Math.round(100*store.correct/store.answered)+"%" : "—";
+    el("levelPill").textContent = `Seviye ${store.level} · ${store.xp} XP`;
+    const need = store.level*100;
+    el("xpBar").style.width = Math.min(100,(store.xp%need)/need*100)+"%";
+  },
+  feedback(ok, explanation){
+    const f = el("feedback");
+    f.className = "feedback " + (ok?"ok":"no");
+    f.innerHTML = (ok?"✅ Doğru!":"❌ Yanlış.") + (explanation? `<div class="small" style="margin-top:6px">${explanation}</div>`:"");
+  },
+  clearFeedback(){ el("feedback").className=""; el("feedback").innerHTML=""; }
+};
+
+// ---------- Oyun akışı ----------
+let current = null;
+
+async function nextQuestion(){
+  ui.clearFeedback();
+  el("qOptions").innerHTML = "";
+  el("qInput").style.display = "none";
+  el("submitBtn").style.display = "none";
+  el("nextBtn").style.display = "none";
+  el("qPrompt").textContent = "Yükleniyor…";
+  el("qContext").textContent = "";
+
+  const userDir = el("direction").value;       // en-tr / tr-en
+  const userDiff = adaptive.suggestDifficulty(el("difficulty").value);
+  const mode = el("mode").value;               // mc / fill / context
+  const type = el("contentType").value;        // word / sentence / movie / lyric
+
+  el("qMeta").innerHTML =
+    `Zorluk: <b>${userDiff}</b> <span class="badge">${type}</span> <span class="badge">${mode}</span> <span class="badge">${userDir}</span>`;
+
+  // İçeriği üret
+  let item;
+  if(type==="word")      item = await gen.newWordItem(userDiff);
+  else if(type==="sentence") item = await gen.newSentence();
+  else if(type==="movie")    item = gen.pickMovie();
+  else                       item = gen.pickLyric();
+
+  // Yönlere göre prompt/cevabı belirle
+  const promptText = userDir==="en-tr" ? item.en : item.tr;
+  const answerText = userDir==="en-tr" ? item.tr : item.en;
+
+  current = { item, mode, type, userDir, userDiff, answer: (answerText||"").toLowerCase().trim() };
+
+  // Mod bazlı UI
+  if(mode==="mc"){
+    el("qPrompt").textContent = promptText;
+    const distract = await gen.distractors(current.answer, 3);
+    const options = gen.shuffle([current.answer, ...distract]);
+    options.forEach(opt=>{
+      const b = document.createElement("button");
+      b.className = "opt"; b.textContent = opt;
+      b.onclick = ()=>handleAnswer(opt, b);
+      el("qOptions").appendChild(b);
+    });
+  }
+  else if(mode==="fill"){
+    // Hedef cümleden bir kelimeyi gizle
+    const sentence = item.en || promptText;
+    const words = sentence.split(/\s+/);
+    const idx = Math.max(0, Math.floor(Math.random()*words.length));
+    const target = words[idx].replace(/[^a-zA-Z']/g,"");
+    words[idx] = "_____";
+    el("qPrompt").textContent = words.join(" ");
+    el("qContext").textContent = item.src ? `Kaynak: ${item.src}` : "";
+    current.answer = target.toLowerCase();
+    el("qInput").style.display = "block";
+    el("qInput").value = "";
+    el("submitBtn").style.display = "inline-block";
+  }
+  else { // context-guess
+    el("qPrompt").textContent = promptText;
+    el("qContext").textContent = item.info?.example ? `İpucu: "${item.info.example}"` : (item.src?`Kaynak: ${item.src}`:"");
+    el("qInput").style.display = "block";
+    el("qInput").value = "";
+    el("submitBtn").style.display = "inline-block";
+  }
+
+  el("quizCard").style.display = "block";
+}
+
+function handleAnswer(given, btnEl){
+  const ok = (given||"").toLowerCase().trim() === current.answer;
+  store.answered++; if(ok){ store.correct++; store.streak++; store.score += 10 + store.streak; store.xp += 15; }
+  else { store.streak = 0; }
+  // Seviye atlama
+  const need = store.level*100;
+  if(store.xp >= need){ store.level++; store.xp = 0; }
+  store.history.push({ word: current.item.en || current.item.tr, correct: ok, difficulty: current.userDiff });
+  store.save(); ui.refreshStats();
+
+  // Açıklama
+  let explanation = "";
+  if(current.item.info?.definition) explanation = `<b>Anlamı:</b> ${current.item.info.definition}`;
+  else if(current.item.tr && current.item.en) explanation = `<b>Karşılık:</b> ${current.item.en} ↔ ${current.item.tr}`;
+  if(!ok) explanation += `<br><b>Doğru cevap:</b> ${current.answer}`;
+
+  ui.feedback(ok, explanation);
+
+  // MC butonlarını işaretle
+  if(current.mode==="mc"){
+    document.querySelectorAll(".opt").forEach(b=>{
+      if(b.textContent.toLowerCase().trim() === current.answer) b.classList.add("correct");
+      else if(b===btnEl) b.classList.add("wrong");
+      b.disabled = true;
+    });
+  }
+  el("submitBtn").style.display = "none";
+  el("nextBtn").style.display = "inline-block";
+}
+
+// ---------- Event bağlamaları ----------
+el("startBtn").onclick = nextQuestion;
+el("nextBtn").onclick = nextQuestion;
+el("skipBtn").onclick = nextQuestion;
+el("submitBtn").onclick = ()=>handleAnswer(el("qInput").value);
+el("qInput").addEventListener("keydown", e=>{ if(e.key==="Enter") handleAnswer(el("qInput").value); });
+el("resetBtn").onclick = ()=>{ store.reset(); ui.refreshStats(); };
+
+ui.refreshStats();
+</script>
+</body>
+</html>
